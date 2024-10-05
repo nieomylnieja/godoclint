@@ -3,7 +3,7 @@ MAKEFLAGS += --silent --no-print-directory
 
 BIN_DIR := ./bin
 SCRIPTS_DIR := ./scripts
-APP_NAME := x-repo-name
+APP_NAME := go-doc-lint
 LDFLAGS += -s -w
 
 # Print Makefile target step description for check.
@@ -29,7 +29,7 @@ update/devbox:
 
 
 .PHONY: build
-## Build x-repo-name binary.
+## Build go-doc-lint binary.
 build:
 	$(call _print_step,Building binary)
 	mkdir -p $(BIN_DIR)

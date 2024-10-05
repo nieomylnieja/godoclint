@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/x-github-account-name/x-repo-name/pkg"
+	"github.com/nieomylnieja/go-doc-lint/pkg"
 )
 
 func main() {
