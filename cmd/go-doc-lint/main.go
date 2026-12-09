@@ -1,11 +1,9 @@
 package main
 
 import (
-	"fmt"
-
-	"github.com/nieomylnieja/go-doc-lint/pkg"
+	"golang.org/x/tools/go/analysis/singlechecker"
 )
 
 func main() {
-	fmt.Println(pkg.Demo())
+	singlechecker.Main(linter.Analyzer)
 }

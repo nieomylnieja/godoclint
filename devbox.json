@@ -4,10 +4,10 @@
     "gosec@latest",
     "golines@0.12",
     "gofumpt@0.7",
-    "golangci-lint@1.61",
-    "govulncheck@1.1",
+    "golangci-lint@1.6",
+    "govulncheck@latest",
     "gotools@0.25",
-    "go@1.22"
+    "go@1.24"
   ],
   "shell": {
     "init_hook": [
