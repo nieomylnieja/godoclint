@@ -1,18 +1,16 @@
 {
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/refs/heads/main/.schema/devbox.schema.json",
   "packages": [
-    "yarn@1.22",
-    "gosec@latest",
-    "golines@0.12",
-    "gofumpt@0.7",
-    "golangci-lint@1.6",
-    "govulncheck@latest",
-    "gotools@0.25",
-    "go@1.24"
+    "gotools@0.53.0",
+    "just@1.59.0",
+    "go@1.27.4",
+    "markdownlint-cli@0.50.1",
+    "cspell@10.5.2",
+    "golangci-lint@2.15.0"
   ],
   "shell": {
     "init_hook": [
-      "export GOROOT=$(go env GOROOT)",
-      "make install/yarn"
+      "export GOROOT=$(go env GOROOT)"
     ]
   }
 }

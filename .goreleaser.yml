@@ -1,15 +1,15 @@
 # yaml-language-server: $schema=https://goreleaser.com/static/schema.json
-project_name: your-module-name
+project_name: godoclint
 version: 2
 
 release:
   make_latest: false
   github:
-    owner: nobl9
-    name: "{{ .ProjectName }}"
+    owner: nieomylnieja
+    name: godoclint
 
 builds:
-  - main: "./cmd/{{ .ProjectName }}"
+  - main: ./cmd/godoclint
     binary: "{{ .ProjectName }}"
     goos:
       - darwin

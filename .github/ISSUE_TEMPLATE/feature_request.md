@@ -1,18 +1,17 @@
 ---
 name: Feature request
-about: Suggest an idea to help us improve the go-repo-template.
+about: Suggest an improvement to godoclint.
 title: "[FEAT]"
 labels: enhancement
 assignees: ''
 
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is.
+**What problem does this solve?**
+Describe the problem and how it affects your work.
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
-If you're willing to contribute with a PR of your own, let us know!
+**What change do you want?**
+Describe the behavior you expect. Tell us if you can open a pull request.
 
 **Additional context**
-Add any other context or screenshots about the feature request here.
+Add any related details or screenshots.

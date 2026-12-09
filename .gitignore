@@ -11,12 +11,13 @@
 # Output of the go coverage tool
 *.out
 
-# Code generation binaries
+# Build outputs
 bin/
+dist/
 
 # Dependency directories
 vendor
-devbox
+.devbox/
 
 # IDE
 .idea/

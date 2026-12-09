@@ -1,10 +1,10 @@
-module github.com/nieomylnieja/go-doc-lint
+module github.com/nieomylnieja/godoclint
 
-go 1.24
+go 1.27.4
 
-require golang.org/x/tools v0.31.0
+require golang.org/x/tools v0.53.0
 
 require (
-	golang.org/x/mod v0.24.0 // indirect
-	golang.org/x/sync v0.12.0 // indirect
+	golang.org/x/mod v0.43.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
 )

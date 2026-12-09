@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
-	"go/doc"
+	"go/token"
 	"go/types"
 	"regexp"
 	"slices"
@@ -17,13 +17,11 @@ import (
 )
 
 func New() *Linter {
-	linter := &Linter{
-		nodesCache: make(map[string]bool),
-	}
+	linter := &Linter{}
 	linter.Analyzer = &analysis.Analyzer{
 		Name:     "godoclint",
 		Doc:      "Checks that code docs are valid.",
-		URL:      "https://github.com/nieomylnieja/go-doc-lint",
+		URL:      "https://github.com/nieomylnieja/godoclint",
 		Run:      linter.run,
 		Requires: []*analysis.Analyzer{inspect.Analyzer},
 	}
@@ -31,8 +29,7 @@ func New() *Linter {
 }
 
 type Linter struct {
-	Analyzer   *analysis.Analyzer
-	nodesCache map[string]bool
+	Analyzer *analysis.Analyzer
 	// stripTestComments instructs Linter to strip "want" comments used by analysistest package.
 	stripTestComments bool
 }
@@ -49,26 +46,22 @@ func (l *Linter) run(pass *analysis.Pass) (interface{}, error) {
 		return nil, errors.New("couldn't get *inspector.Inspector from analysis.Pass.ResultOf")
 	}
 
-	nodeFilter := []ast.Node{
-		(*ast.CommentGroup)(nil),
-	}
-
 	if pass.TypesInfo == nil {
 		return nil, fmt.Errorf("%T extracted from %T is nil", pass.TypesInfo, pass)
 	}
 	definitions := definitionsMapToSortedSlice(pass.TypesInfo.Defs)
-
-	docPkg, err := doc.NewFromFiles(pass.Fset, pass.Files, "")
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse package documentation: %v", err)
+	exportedNames := make(map[string]bool)
+	for _, definition := range definitions {
+		if definition.IsExported() {
+			exportedNames[definition.Name] = true
+		}
 	}
-	fmt.Println(docPkg.Doc)
 
 	// Use go/doc/comment package! This is madness by hand...
 	// https://pkg.go.dev/go/doc/comment@master
-	ins.Preorder(nodeFilter, func(node ast.Node) {
-		comments := node.(*ast.CommentGroup)
-		l.lintCommentGroup(pass, comments, definitions)
+	for cursor := range ins.Root().Preorder((*ast.CommentGroup)(nil)) {
+		comments := cursor.Node().(*ast.CommentGroup)
+		l.lintCommentGroup(pass, comments, cursor.Parent().Node(), definitions)
 		for _, comment := range comments.List {
 			text := comment.Text
 			if l.stripTestComments {
@@ -80,60 +73,59 @@ func (l *Linter) run(pass *analysis.Pass) (interface{}, error) {
 			links := goDocLinkRegexp.FindAllString(text, -1)
 			for _, link := range links {
 				link = link[1 : len(link)-1]
-				if !l.lintLink(pass, link) {
+				if !exportedNames[link] {
 					pass.Reportf(comment.Pos(), "doc link '[%s]' is not valid", link)
 				}
 			}
 		}
-	})
+	}
 	return nil, nil
 }
 
 // lintCommentGroup in order to work efficiently requires definitions to be sorted by position in ascending order.
-func (l *Linter) lintCommentGroup(pass *analysis.Pass, comments *ast.CommentGroup, definitions []*ast.Ident) {
+func (l *Linter) lintCommentGroup(
+	pass *analysis.Pass,
+	comments *ast.CommentGroup,
+	parent ast.Node,
+	definitions []*ast.Ident,
+) {
 	if len(comments.List) == 0 {
 		return
 	}
+	defName := commentedDefinitionName(comments, parent, definitions)
+	if defName != "" && findFirstWordInComment(comments.List[0].Text) != defName {
+		pass.Reportf(comments.Pos(), "comment should start with '%s'", defName)
+	}
+}
+
+func commentedDefinitionName(comments *ast.CommentGroup, parent ast.Node, definitions []*ast.Ident) string {
+	if decl, ok := parent.(*ast.GenDecl); ok && decl.Tok == token.VAR && decl.Doc == comments &&
+		!decl.Lparen.IsValid() {
+		name := decl.Specs[0].(*ast.ValueSpec).Names[0]
+		if name.IsExported() {
+			return name.Name
+		}
+		return ""
+	}
+
 	defPos := comments.End() + 1
-	var defName string
+	var name string
 	for _, def := range definitions {
 		if def.Pos() == defPos && def.IsExported() {
-			defName = def.Name
+			name = def.Name
 		}
 		// If we failed to match an exact position,
 		// we try to match the position of the underlying object declaration node.
 		if def.Pos() > defPos {
-			if node, ok := def.Obj.Decl.(ast.Node); ok {
-				if node.Pos() == defPos {
-					defName = def.Name
+			if def.Obj != nil {
+				if node, ok := def.Obj.Decl.(ast.Node); ok && node.Pos() == defPos {
+					name = def.Name
 				}
 			}
 			break
 		}
 	}
-	if defName == "" {
-		return
-	}
-	firstWord := findFirstWordInComment(comments.List[0].Text)
-	if firstWord != defName {
-		pass.Reportf(comments.Pos(), "comment should start with '%s'", defName)
-	}
-}
-
-func (l *Linter) lintLink(pass *analysis.Pass, link string) bool {
-	if l.nodesCache[link] {
-		return true
-	}
-	for def := range pass.TypesInfo.Defs {
-		if !def.IsExported() {
-			continue
-		}
-		if link == def.Name {
-			l.nodesCache[link] = true
-			return true
-		}
-	}
-	return false
+	return name
 }
 
 func findFirstWordInComment(comment string) string {

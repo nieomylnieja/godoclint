@@ -1,27 +1,13 @@
 #!/usr/bin/env bash
 
-fileExtensionsToIgnore=('.ico' '.png' '.desc')
+set -euo pipefail
 
-found=0
-for file in $(git ls-tree -r HEAD --name-only); do
-  for ext in "${fileExtensionsToIgnore[@]}"; do
-    if [[ "$file" == *"$ext" ]]; then
-      continue 2
-    fi
-  done
-  if [ ! -f "$file" ]; then
-    continue
-  fi
-  if grep -qE ' +$' "$file"; then
-    if ((found != 1)); then
-      echo "Trailing whitespaces found!" >&2
-    fi
-    grep -nE ' +$' "$file" | awk -F: '{print $1}' | while IFS= read -r line; do
-      echo "$file:$line" >&2
-    done
-    found=1
-  fi
-done
-if ((found == 1)); then
+if matches=$(git grep --untracked --exclude-standard -nI -E '[[:blank:]]+$' -- ':!*.ico' ':!*.png' ':!*.desc' ':!*.gif'); then
+  printf >&2 'Trailing whitespace found:\n%s\n' "$matches"
   exit 1
+else
+  status=$?
+  if ((status != 1)); then
+    exit "$status"
+  fi
 fi

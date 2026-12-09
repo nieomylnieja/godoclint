@@ -16,7 +16,11 @@
     ".idea/",
     "**/node_modules/**",
     "**/*.lock",
-    "package.json"
+    "package.json",
+    "go.mod",
+    "go.sum",
+    "go.work",
+    "go.work.sum"
   ],
   "ignoreRegExpList": [
     "/\\|\\s+[T|G]{2,}\\s+\\|/g",
@@ -27,11 +31,13 @@
   ],
   "words": [
     "devbox",
+    "godoclint",
     "gofumpt",
     "goimports",
     "golangci",
     "golines",
     "gosec",
-    "govulncheck"
+    "govulncheck",
+    "Reportf"
   ]
 }

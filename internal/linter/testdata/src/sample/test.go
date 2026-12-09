@@ -1,4 +1,4 @@
-package testdata
+package sample
 
 // Teacher is a teacher.
 type Teacher struct{}

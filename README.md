@@ -1,3 +1,3 @@
-# go-doc-lint
+# godoclint
 
 TODO
