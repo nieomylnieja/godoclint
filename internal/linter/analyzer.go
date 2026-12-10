@@ -198,7 +198,7 @@ func (l *docLinter) check(group *ast.CommentGroup, context commentContext) {
 	if !context.skipPrefix && ast.IsExported(context.name) && !startsWithName(text, context.name) {
 		l.pass.Reportf(group.Pos(), "comment should start with '%s'", context.name)
 	}
-	l.links.check(l.pass, group, text)
+	l.links.check(l.pass, group, text, context)
 	if l.checkReferences {
 		l.links.checkReferences(l.pass, group, text, context)
 	}

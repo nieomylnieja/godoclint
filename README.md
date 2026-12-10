@@ -23,7 +23,8 @@ godoclint ./...
   the name requirement.
 - Symbol links in doc comments must resolve when they refer to the current
   package or a direct import. This includes links such as `[Reader.Read]` and
-  `[io.Reader]`. The analyzer skips code blocks.
+  `[io.Reader]`, as well as internal references such as `[fooBar]` and
+  `[Teacher.privateField]`. The analyzer skips code blocks.
 - Potential symbol references in doc comments must use brackets. The check
   resolves names with uppercase letters, including `Teacher`, `fooBar`, and
   `HTTP`, and qualified names such as `io.Reader` and `Teacher.Name`.
@@ -49,6 +50,8 @@ For example, `// Run calls fooBar.` produces a warning if `fooBar` exists in
 the package. Write `// Run calls [fooBar].` to mark the reference explicitly.
 Some editors support internal references even though standard Go documentation
 does not link unexported symbols.
+Bracketed internal references must resolve, including when reference warnings
+are disabled. Named web links and code blocks are exempt.
 
 For a receiver or parameter such as `t *Teacher`, a reference to `t.Name`
 produces a suggestion to use `[Teacher.Name]`.
