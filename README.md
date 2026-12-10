@@ -21,8 +21,8 @@ godoclint ./...
   variable must start with its name. An article can precede the name. Missing
   comments are allowed. Go test functions in `_test.go` files are exempt from
   the name requirement.
-- Symbol links in doc comments must resolve when they refer to the current
-  package or a direct import. This includes links such as `[Reader.Read]` and
+- Symbol links in doc comments must resolve, including links to packages that
+  are not imported. This includes links such as `[Reader.Read]` and
   `[io.Reader]`, as well as internal references such as `[fooBar]` and
   `[Teacher.privateField]`. The analyzer skips code blocks.
 - Potential symbol references in doc comments must use brackets. The check
@@ -63,6 +63,22 @@ name. To disable reference warnings, run:
 ```sh
 godoclint -no-check-references ./...
 ```
+
+### Check unimported packages
+
+For a bracketed link to an unimported package, godoclint loads type information
+with the current Go environment from the module directory. If module metadata
+is unavailable, it uses the physical source directory. Use a standard
+package name, such as `[os.Open]`, or a full import path, such as
+`[net/http.Client.Do]`.
+
+The check uses local source and cached dependencies. It does not download
+dependencies or change module files. It caches package results per lookup
+directory. Loads share a 30-second context deadline per analyzed package,
+starting at the first lookup and including time spent waiting for another load.
+A missing symbol produces an invalid-link diagnostic.
+An unavailable or broken package produces a separate
+diagnostic that says the link could not be validated.
 
 ### Check web links
 

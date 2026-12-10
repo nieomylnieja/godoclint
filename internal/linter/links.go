@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"go/types"
 	"maps"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,16 +16,23 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-var bracketedReferencePattern = regexp.MustCompile(`\[\*?([\pL_](?:[\pL\p{Nd}_./~-]*[\pL\p{Nd}_])?)\]`)
+var bracketedReferencePattern = regexp.MustCompile(`\[\*?([^\\\[\]\s]+)\]`)
+
+type unavailableLink struct {
+	err   error
+	count int
+}
 
 type linkChecker struct {
 	parser   comment.Parser
 	packages map[string]*types.Package
 	aliases  map[string]string
 	urls     *urlChecker
+	external packageLookup
+	dir      string
 }
 
-func newLinkChecker(pass *analysis.Pass, urls *urlChecker) linkChecker {
+func newLinkChecker(pass *analysis.Pass, urls *urlChecker, external packageLookup) linkChecker {
 	aliases := make(map[string]string)
 	packages := map[string]*types.Package{
 		"":              pass.Pkg,
@@ -63,22 +71,31 @@ func newLinkChecker(pass *analysis.Pass, urls *urlChecker) linkChecker {
 		packages: packages,
 		aliases:  aliases,
 		urls:     urls,
+		external: external,
+		dir:      packageDirectory(pass),
 	}
 }
 
 func (c *linkChecker) check(pass *analysis.Pass, group *ast.CommentGroup, text string, context commentContext) {
 	doc := c.parser.Parse(text)
 	broken := make(map[string]int)
+	unavailable := make(map[string]unavailableLink)
 	var bareURLs map[string]int
 	if c.urls != nil {
 		bareURLs = make(map[string]int)
 	}
 	walkCommentText(doc.Content, func(content []comment.Text) {
-		c.findTextLinks(pass.Pkg, content, broken, bareURLs, context)
+		c.findTextLinks(pass.Pkg, content, broken, bareURLs, unavailable, context)
 	})
 	for _, reference := range slices.Sorted(maps.Keys(broken)) {
 		for _, pos := range linkPositions(group, reference, broken[reference]) {
 			pass.Reportf(pos, "doc link '%s' is not valid", reference)
+		}
+	}
+	for _, reference := range slices.Sorted(maps.Keys(unavailable)) {
+		failure := unavailable[reference]
+		for _, pos := range linkPositions(group, reference, failure.count) {
+			pass.Reportf(pos, "cannot validate doc link '%s': %v", reference, failure.err)
 		}
 	}
 	if c.urls == nil {
@@ -100,6 +117,24 @@ func (c *linkChecker) check(pass *analysis.Pass, group *ast.CommentGroup, text s
 			})
 		}
 	}
+}
+
+func packageDirectory(pass *analysis.Pass) string {
+	if module := pass.Module; module != nil {
+		if module.Replace != nil && module.Replace.Dir != "" {
+			return module.Replace.Dir
+		}
+		if module.Dir != "" {
+			return module.Dir
+		}
+	}
+	for _, file := range pass.Files {
+		name := pass.Fset.PositionFor(file.Pos(), false).Filename
+		if strings.HasSuffix(name, ".go") {
+			return filepath.Dir(name)
+		}
+	}
+	return ""
 }
 
 func walkCommentText(blocks []comment.Block, visit func([]comment.Text)) {
@@ -137,11 +172,12 @@ func (c *linkChecker) findTextLinks(
 	pkg *types.Package,
 	content []comment.Text,
 	broken, bareURLs map[string]int,
+	unavailable map[string]unavailableLink,
 	context commentContext,
 ) {
 	for _, text := range content {
 		if plain, ok := text.(comment.Plain); ok {
-			c.findInternalLinks(pkg, string(plain), broken, context)
+			c.findInternalLinks(pkg, string(plain), broken, unavailable, context, nil)
 			continue
 		}
 		if link, ok := text.(*comment.Link); ok && link.Auto && bareURLs != nil {
@@ -160,7 +196,7 @@ func (c *linkChecker) findTextLinks(
 		}
 		root, _, _ := strings.Cut(strings.TrimPrefix(label.String(), "*"), ".")
 		if link.Name == "" || context.localType(root) != nil || c.packages[link.ImportPath] == nil {
-			c.findInternalLinks(pkg, "["+label.String()+"]", broken, context)
+			c.findInternalLinks(pkg, "["+label.String()+"]", broken, unavailable, context, link)
 			continue
 		}
 		pkg := c.packages[link.ImportPath]
@@ -176,29 +212,54 @@ func (c *linkChecker) findInternalLinks(
 	pkg *types.Package,
 	text string,
 	broken map[string]int,
+	unavailable map[string]unavailableLink,
 	context commentContext,
+	hint *comment.DocLink,
 ) {
 	for _, match := range bracketedReferencePattern.FindAllStringSubmatchIndex(text, -1) {
 		if !docLinkBoundary(text[:match[0]], true) || !docLinkBoundary(text[match[1]:], false) {
 			continue
 		}
 		reference := text[match[2]:match[3]]
-		parts := strings.Split(reference, ".")
+		label := text[match[0]:match[1]]
+		valid, err := c.validBracketedReference(pkg, reference, hint, context)
+		if err != nil {
+			failure := unavailable[label]
+			failure.err, failure.count = err, failure.count+1
+			unavailable[label] = failure
+		} else if !valid {
+			broken[label]++
+		}
+	}
+}
+
+func (c *linkChecker) validBracketedReference(
+	pkg *types.Package,
+	reference string,
+	hint *comment.DocLink,
+	context commentContext,
+) (bool, error) {
+	parts := strings.Split(reference, ".")
+	if !strings.Contains(reference, "/") {
 		if local := context.localType(parts[0]); local != nil {
 			if len(parts) == 1 {
-				continue
+				return true, nil
 			}
 			if len(parts) == 2 {
-				if member, _, _ := types.LookupFieldOrMethod(local, true, pkg, parts[1]); member != nil {
-					continue
-				}
+				member, _, _ := types.LookupFieldOrMethod(local, true, pkg, parts[1])
+				return member != nil, nil
 			}
-		} else if !c.internalReference(reference) ||
-			types.Universe.Lookup(reference) != nil || c.resolveReference(pkg, reference, context) != "" {
-			continue
+			return false, nil
 		}
-		broken[text[match[0]:match[1]]]++
+		if pkg.Scope().Lookup(parts[0]) != nil {
+			return c.resolveReference(pkg, reference, context) != "", nil
+		}
 	}
+	if handled, valid, err := c.externalReference(reference, hint); handled {
+		return valid, err
+	}
+	return !c.internalReference(reference) || types.Universe.Lookup(reference) != nil ||
+		c.resolveReference(pkg, reference, context) != "", nil
 }
 
 func docLinkBoundary(text string, before bool) bool {
