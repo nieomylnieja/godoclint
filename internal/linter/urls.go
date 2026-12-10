@@ -1,6 +1,7 @@
 package linter
 
 import (
+	"context"
 	"go/ast"
 	"go/token"
 	"net/http"
@@ -106,7 +107,12 @@ func (c *urlChecker) fetchStatus(target string) int {
 	c.active <- struct{}{}
 	defer func() { <-c.active }()
 
-	response, err := c.client.Get(target)
+	// Analysis passes have no caller context. The client timeout bounds the request.
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, target, nil)
+	if err != nil {
+		return 0
+	}
+	response, err := c.client.Do(request)
 	if err != nil {
 		return 0
 	}
