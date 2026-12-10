@@ -67,6 +67,40 @@ func ExternalLinks() {}
 // [GoGuide]: https://go.dev/doc/
 func ReferenceLink() {}
 
+// want +6 "reference link definition.*Unused guide.*is not used"
+
+// UnusedReference links to [Used].
+//
+// [Used]: https://example.com/used
+//
+// [Unused guide]: https://example.com/unused
+func UnusedReference() {}
+
+// want +7 "reference link definition.*Guide.*is not used"
+// want +7 "reference link definition.*Guide.*is not used"
+
+// DuplicateDefinitions links to [Guide].
+//
+// [Guide]: https://example.com/guide
+//
+// [Guide]: https://example.com/guide
+// [Guide]: https://example.com/guide
+func DuplicateDefinitions() {}
+
+// want +6 "reference link definition.*UnusedInCode.*is not used"
+
+// CodeReference shows a reference in a code block.
+//
+//	[UnusedInCode]
+//
+// [UnusedInCode]: https://example.com/unused
+func CodeReference() {}
+
+// CodeDefinition shows a reference definition in a code block.
+//
+//	[Example]: https://example.com/unused
+func CodeDefinition() {}
+
 // ExampleText shows a code block.
 //
 //	labels := []string{"[Missing]"}

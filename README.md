@@ -1,7 +1,7 @@
 # godoclint
 
 godoclint checks Go doc comments for incorrect opening names, broken symbol
-links, unbracketed references, and broken web links.
+and web links, unbracketed references, and unused link definitions.
 
 ## Install
 
@@ -70,6 +70,21 @@ trigger warnings.
 
 Disable these warnings with `godoclint -no-check-references ./...`.
 Bracketed links are still checked.
+
+### Check reference link definitions
+
+Use a label in the same doc comment or remove its definition:
+
+```diff
+-// Run executes the operation.
++// Run executes the operation. See [Guide].
+ //
+ // [Guide]: https://example.com/guide
+ func Run() {}
+```
+
+References in code blocks do not count as uses. This check stays active with
+`-no-check-urls` or `-no-check-references`.
 
 ### Check web links
 

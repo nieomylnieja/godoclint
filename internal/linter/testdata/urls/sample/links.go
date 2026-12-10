@@ -4,12 +4,14 @@ package sample
 // See http://link-test.invalid/missing and http://link-test.invalid/missing-extra.
 func Bare() {}
 
-// want +5 `doc URL "http://[^"/]+/redirect" returned HTTP 410`
+// want +6 `doc URL "http://[^"/]+/redirect" returned HTTP 410`
+// want +7 "reference link definition.*Unused.*is not used"
 
 /*
 Reference links to [Guide] twice. See [Guide]: it is an old guide.
 
 [Guide]: http://link-test.invalid/redirect?token=example
+
 [Unused]: http://link-test.invalid/unused
 */
 func Reference() {}
