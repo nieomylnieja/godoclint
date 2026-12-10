@@ -56,6 +56,7 @@ func MissingImportSymbol() {}
 func MissingImportMethod() {}
 
 // AmbiguousImport uses [render.Missing], which has no unique package in the docs.
+// It also uses the ambiguous package link [render].
 func AmbiguousImport() {}
 
 // ExternalLinks refers to [os.Open] and [example.com/external.Widget].
@@ -285,3 +286,57 @@ type embeddedPointerReferences struct {
 	// Teacher holds the instructor.
 	*Teacher
 }
+
+// InternalLinks uses [fooBar], [foobar], [*internalTeacher], and [sample.fooBar].
+// It also uses [internalTeacher.fooBar] and [internalTeacher.teachClass].
+// Package links include [sample], [output], [os], and [example.com/with-hyphen].
+func InternalLinks() {}
+
+// MissingInternalLink uses [missingFoo]. // want "doc link '\\[missingFoo\\]' is not valid"
+func MissingInternalLink() {}
+
+// MissingInternalMember uses [internalTeacher.missingField]. // want "doc link '\\[internalTeacher.missingField\\]' is not valid"
+func MissingInternalMember() {}
+
+// MissingPrivateMember uses [Teacher.missingField]. // want "doc link '\\[Teacher.missingField\\]' is not valid"
+func MissingPrivateMember() {}
+
+// BracketedParameters uses [input], [input.fooBar], [Teacher], and [Element] as local names.
+func BracketedParameters[Teacher, Element any](input *internalTeacher) {}
+
+// AnonymousParameters uses [input.member] and [Element.Method].
+func AnonymousParameters[Element interface{ Method() }](input struct{ member int }) {}
+
+// ShadowedPackage uses [os.missingMember]. // want "doc link '\\[os.missingMember\\]' is not valid"
+func ShadowedPackage(os *Teacher) {}
+
+// FullPathInternal uses [sample.internalTeacher.fooBar].
+func FullPathInternal() {}
+
+// QualifiedTypeParameter uses [sample.Element]. // want "doc link '\\[sample.Element\\]' is not valid"
+func QualifiedTypeParameter[Element any]() {}
+
+// BracketedSyntax describes items[index] and Map[Key]value without doc links.
+func BracketedSyntax() {}
+
+// FullPathMissing uses [example.com/with-hyphen.missingPrivate]. // want "doc link '\\[example.com/with-hyphen.missingPrivate\\]' is not valid"
+func FullPathMissing() {}
+
+// FullPathMissingMember uses [example.com/with-hyphen.Widget.missingPrivate]. // want "doc link '\\[example.com/with-hyphen.Widget.missingPrivate\\]' is not valid"
+func FullPathMissingMember() {}
+
+// FullPathPrivateReceiver uses [example.com/with-hyphen.record.MissingMethod]. // want "doc link '\\[example.com/with-hyphen.record.MissingMethod\\]' is not valid"
+func FullPathPrivateReceiver() {}
+
+// InternalProseLink uses [manual].
+//
+// [manual]: https://example.com/manual
+func InternalProseLink() {}
+
+// InternalCodeBlock keeps example references unchanged.
+//
+//	[missingFoo] [internalTeacher.missingField]
+func InternalCodeBlock() {}
+
+// BuiltinLinks uses [string], [int], [nil], and [error].
+func BuiltinLinks() {}
