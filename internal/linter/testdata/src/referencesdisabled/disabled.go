@@ -1,3 +1,8 @@
+// want +4 "reference link definition.*Unused.*is not used"
+
+// Package referencesdisabled exercises disabled symbol warnings.
+//
+// [Unused]: https://example.com/unused
 package referencesdisabled
 
 type Teacher struct{}

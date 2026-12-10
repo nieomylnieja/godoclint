@@ -98,6 +98,16 @@ func (c *linkChecker) check(pass *analysis.Pass, group *ast.CommentGroup, text s
 			pass.Reportf(pos, "cannot validate doc link '%s': %v", reference, failure.err)
 		}
 	}
+	for _, def := range doc.Links {
+		if !def.Used {
+			pos := linkDefinitionPosition(pass.Fset.File(group.Pos()), group, doc.Links, def)
+			pass.Reportf(pos, "reference link definition '[%s]' is not used", def.Text)
+		} else if c.urls != nil {
+			c.urls.report(pass, group, def.URL, 1, func(line string) int {
+				return countLinkDefinition(line, def)
+			})
+		}
+	}
 	if c.urls == nil {
 		return
 	}
@@ -106,17 +116,36 @@ func (c *linkChecker) check(pass *analysis.Pass, group *ast.CommentGroup, text s
 			return countBareURL(line, url)
 		})
 	}
-	for _, def := range doc.Links {
-		if def.Used {
-			c.urls.report(pass, group, def.URL, 1, func(line string) int {
-				target, found := strings.CutPrefix(line, "["+def.Text+"]:")
-				if found && strings.TrimSpace(target) == def.URL {
-					return 1
-				}
-				return 0
-			})
+}
+
+// Duplicate definitions can have different usage, so preserve each occurrence's source position.
+func linkDefinitionPosition(
+	file *token.File, group *ast.CommentGroup, definitions []*comment.LinkDef, target *comment.LinkDef,
+) token.Pos {
+	count, index := 0, 0
+	for _, def := range definitions {
+		if def.Text == target.Text && def.URL == target.URL {
+			if def == target {
+				index = count
+			}
+			count++
 		}
 	}
+	positions := urlPositions(file, group, count, func(line string) int {
+		return countLinkDefinition(line, target)
+	})
+	if len(positions) != count {
+		return group.Pos()
+	}
+	return positions[index]
+}
+
+func countLinkDefinition(line string, def *comment.LinkDef) int {
+	target, found := strings.CutPrefix(line, "["+def.Text+"]:")
+	if found && strings.TrimSpace(target) == def.URL {
+		return 1
+	}
+	return 0
 }
 
 func packageDirectory(pass *analysis.Pass) string {

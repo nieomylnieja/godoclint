@@ -28,6 +28,7 @@ godoclint ./...
 - Potential symbol references in doc comments must use brackets. The check
   resolves names with uppercase letters, including `Teacher`, `fooBar`, and
   `HTTP`, and qualified names such as `io.Reader` and `Teacher.Name`.
+- Reference link definitions must be used within the same doc comment.
 
 For example, the comment below starts with the wrong name and links to a symbol
 that does not exist in the package:
@@ -79,6 +80,15 @@ starting at the first lookup and including time spent waiting for another load.
 A missing symbol produces an invalid-link diagnostic.
 An unavailable or broken package produces a separate
 diagnostic that says the link could not be validated.
+
+### Check reference link definitions
+
+godoclint reports a reference definition such as `[guide]: https://example.com`
+when the doc comment does not use `[guide]`. Remove unused definitions or use
+their labels in the comment. A reference inside a code block does not count
+as a use. Definitions inside code blocks are ignored.
+
+This check runs even with `-no-check-urls` or `-no-check-references`.
 
 ### Check web links
 

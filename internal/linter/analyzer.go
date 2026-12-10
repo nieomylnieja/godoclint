@@ -15,7 +15,7 @@ import (
 func New() *analysis.Analyzer {
 	analyzer := &analysis.Analyzer{
 		Name: "godoclint",
-		Doc:  "Checks Go doc links, unbracketed references, declaration comment prefixes, and web URLs.",
+		Doc:  "Checks Go doc links, unused link definitions, unbracketed references, comment prefixes, and web URLs.",
 		URL:  "https://github.com/nieomylnieja/godoclint",
 	}
 	noCheckURLs := analyzer.Flags.Bool("no-check-urls", false, "skip HTTP and HTTPS link checks in Go doc comments")
