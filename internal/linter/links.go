@@ -15,6 +15,7 @@ import (
 type linkChecker struct {
 	parser   comment.Parser
 	packages map[string]*types.Package
+	aliases  map[string]string
 	urls     *urlChecker
 }
 
@@ -55,6 +56,7 @@ func newLinkChecker(pass *analysis.Pass, urls *urlChecker) linkChecker {
 			LookupSym: func(_, _ string) bool { return true },
 		},
 		packages: packages,
+		aliases:  aliases,
 		urls:     urls,
 	}
 }

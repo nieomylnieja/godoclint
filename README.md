@@ -24,6 +24,9 @@ godoclint ./...
 - Symbol links in doc comments must resolve when they refer to the current
   package or a direct import. This includes links such as `[Reader.Read]` and
   `[io.Reader]`. The analyzer skips code blocks.
+- Potential symbol references in doc comments must use brackets. The check
+  resolves names with uppercase letters, including `Teacher`, `fooBar`, and
+  `HTTP`, and qualified names such as `io.Reader` and `Teacher.Name`.
 
 For example, the comment below starts with the wrong name and links to a symbol
 that does not exist in the package:
@@ -33,6 +36,29 @@ package sample
 
 // Start calls [Missing].
 func Run() {}
+```
+
+### Check symbol references
+
+The reference check includes internal symbols and words at sentence starts.
+It ignores bare lowercase words, unknown names, existing bracketed references,
+URLs, directives, and code blocks. The declaration's opening name is exempt.
+The check also covers field and interface method documentation.
+
+For example, `// Run calls fooBar.` produces a warning if `fooBar` exists in
+the package. Write `// Run calls [fooBar].` to mark the reference explicitly.
+Some editors support internal references even though standard Go documentation
+does not link unexported symbols.
+
+For a receiver or parameter such as `t *Teacher`, a reference to `t.Name`
+produces a suggestion to use `[Teacher.Name]`.
+
+The check uses name resolution and can confuse ordinary words with symbols.
+For example, the word `Error` produces a warning if the package defines that
+name. To disable reference warnings, run:
+
+```sh
+godoclint -no-check-references ./...
 ```
 
 ### Check web links

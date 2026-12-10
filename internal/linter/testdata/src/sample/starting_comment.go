@@ -12,30 +12,44 @@ func Test_StartingComment_Func_NoComment() {}
 // Test_StartingComment_Func_Ok is a test function for [Teacher].
 func Test_StartingComment_Func_Ok() {}
 
-// Test is a test function for [Teacher]. // want "comment should start with 'Test_StartingComment_Func_SingleLine'"
+// want +2 "comment should start with 'Test_StartingComment_Func_SingleLine'"
+
+// Test is a test function for [Teacher].
 func Test_StartingComment_Func_SingleLine() {}
 
-// This function is in a regular source file. // want "comment should start with 'TestRegularSource'"
+// want +2 "comment should start with 'TestRegularSource'"
+
+// This function is in a regular source file.
 func TestRegularSource(*testing.T) {}
 
+// want +2 "comment should start with 'Test_StartingComment_Multiline_1'"
+
 /*
-Test is a test function for [Teacher]. // want "comment should start with 'Test_StartingComment_Multiline_1'"
+Test is a test function for [Teacher].
 */
 func Test_StartingComment_Multiline_1() {}
 
-/* Test is a test function for [Teacher]. // want "comment should start with 'Test_StartingComment_Multiline_2'"*/
+// want +2 "comment should start with 'Test_StartingComment_Multiline_2'"
+
+/* Test is a test function for [Teacher]. */
 func Test_StartingComment_Multiline_2() {}
 
-/*Test is a test function for [Teacher]. // want "comment should start with 'Test_StartingComment_Multiline_3'"*/
+// want +2 "comment should start with 'Test_StartingComment_Multiline_3'"
+
+/*Test is a test function for [Teacher].*/
 func Test_StartingComment_Multiline_3() {}
 
 // Test_Var_Ok is a test error.
 var Test_Var_Ok = errors.New("test error")
 
-// Test is a test error. // want "comment should start with 'Test_Var_SingleLine'"
+// want +2 "comment should start with 'Test_Var_SingleLine'"
+
+// Test is a test error.
 var Test_Var_SingleLine = errors.New("test error")
 
-// Incorrect describes the record. // want "comment should start with 'Record'"
+// want +2 "comment should start with 'Record'"
+
+// Incorrect describes the record.
 type Record struct{}
 
 // Incorrect describes the method. // want "comment should start with 'Open'"
@@ -55,19 +69,25 @@ var handler interface {
 // Limit
 const Limit = 1
 
-// Incorrect describes the constant. // want "comment should start with 'Capacity'"
+// want +2 "comment should start with 'Capacity'"
+
+// Incorrect describes the constant.
 const Capacity = 2
 
 // The grouped declarations share a comment.
 var (
-	// Incorrect describes the entry. // want "comment should start with 'Value'"
+	// want +2 "comment should start with 'Value'"
+
+	// Incorrect describes the entry.
 	Value = 1
 	// Other is the second value.
 	Other = 2
 )
 
 type (
-	// Incorrect describes a grouped type. // want "comment should start with 'Entry'"
+	// want +2 "comment should start with 'Entry'"
+
+	// Incorrect describes a grouped type.
 	Entry int
 )
 
@@ -86,7 +106,9 @@ type A int
 // Résumé summarizes the settings.
 func Résumé() {}
 
-// SettingOther describes the setting. // want "comment should start with 'Setting'"
+// want +2 "comment should start with 'Setting'"
+
+// SettingOther describes the setting.
 func Setting() {}
 
 // This comment is attached to an unexported function.
