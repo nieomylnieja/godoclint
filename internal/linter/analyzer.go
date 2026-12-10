@@ -13,18 +13,26 @@ import (
 
 // New returns an analyzer for Go documentation links and declaration comments.
 func New() *analysis.Analyzer {
-	return &analysis.Analyzer{
+	analyzer := &analysis.Analyzer{
 		Name: "godoclint",
-		Doc:  "Checks Go doc links and declaration comment prefixes.",
+		Doc:  "Checks Go doc links, declaration comment prefixes, and web URLs.",
 		URL:  "https://github.com/nieomylnieja/godoclint",
-		Run:  run,
 	}
+	noCheckURLs := analyzer.Flags.Bool("no-check-urls", false, "skip HTTP and HTTPS link checks in Go doc comments")
+	urls := newURLChecker()
+	analyzer.Run = func(pass *analysis.Pass) (any, error) {
+		if *noCheckURLs {
+			return run(pass, nil)
+		}
+		return run(pass, urls)
+	}
+	return analyzer
 }
 
-func run(pass *analysis.Pass) (any, error) {
+func run(pass *analysis.Pass, urls *urlChecker) (any, error) {
 	linter := docLinter{
 		pass:  pass,
-		links: newLinkChecker(pass),
+		links: newLinkChecker(pass, urls),
 	}
 	for _, file := range pass.Files {
 		isTestFile := strings.HasSuffix(pass.Fset.PositionFor(file.Pos(), false).Filename, "_test.go")

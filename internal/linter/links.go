@@ -15,9 +15,10 @@ import (
 type linkChecker struct {
 	parser   comment.Parser
 	packages map[string]*types.Package
+	urls     *urlChecker
 }
 
-func newLinkChecker(pass *analysis.Pass) linkChecker {
+func newLinkChecker(pass *analysis.Pass, urls *urlChecker) linkChecker {
 	aliases := make(map[string]string)
 	packages := map[string]*types.Package{
 		"":              pass.Pkg,
@@ -54,36 +55,83 @@ func newLinkChecker(pass *analysis.Pass) linkChecker {
 			LookupSym: func(_, _ string) bool { return true },
 		},
 		packages: packages,
+		urls:     urls,
 	}
 }
 
 func (c *linkChecker) check(pass *analysis.Pass, group *ast.CommentGroup, text string) {
+	doc := c.parser.Parse(text)
 	broken := make(map[string]int)
-	c.findBrokenLinks(c.parser.Parse(text).Content, broken)
+	var bareURLs map[string]int
+	if c.urls != nil {
+		bareURLs = make(map[string]int)
+	}
+	walkCommentText(doc.Content, func(content []comment.Text) {
+		c.findTextLinks(content, broken, bareURLs)
+	})
 	for _, reference := range slices.Sorted(maps.Keys(broken)) {
 		for _, pos := range linkPositions(group, reference, broken[reference]) {
 			pass.Reportf(pos, "doc link '%s' is not valid", reference)
 		}
 	}
+	if c.urls == nil {
+		return
+	}
+	for _, url := range slices.Sorted(maps.Keys(bareURLs)) {
+		c.urls.report(pass, group, url, bareURLs[url], func(line string) int {
+			return countBareURL(line, url)
+		})
+	}
+	for _, def := range doc.Links {
+		if def.Used {
+			c.urls.report(pass, group, def.URL, 1, func(line string) int {
+				target, found := strings.CutPrefix(line, "["+def.Text+"]:")
+				if found && strings.TrimSpace(target) == def.URL {
+					return 1
+				}
+				return 0
+			})
+		}
+	}
 }
 
-func (c *linkChecker) findBrokenLinks(blocks []comment.Block, broken map[string]int) {
+func walkCommentText(blocks []comment.Block, visit func([]comment.Text)) {
 	for _, block := range blocks {
 		switch block := block.(type) {
 		case *comment.Paragraph:
-			c.findBrokenTextLinks(block.Text, broken)
+			visit(block.Text)
 		case *comment.Heading:
-			c.findBrokenTextLinks(block.Text, broken)
+			visit(block.Text)
 		case *comment.List:
 			for _, item := range block.Items {
-				c.findBrokenLinks(item.Content, broken)
+				walkCommentText(item.Content, visit)
 			}
 		}
 	}
 }
 
-func (c *linkChecker) findBrokenTextLinks(content []comment.Text, broken map[string]int) {
+func countBareURL(line, target string) int {
+	if !strings.Contains(line, target) {
+		return 0
+	}
+	var parser comment.Parser
+	count := 0
+	walkCommentText(parser.Parse(line).Content, func(content []comment.Text) {
+		for _, text := range content {
+			if link, ok := text.(*comment.Link); ok && link.Auto && link.URL == target {
+				count++
+			}
+		}
+	})
+	return count
+}
+
+func (c *linkChecker) findTextLinks(content []comment.Text, broken, bareURLs map[string]int) {
 	for _, text := range content {
+		if link, ok := text.(*comment.Link); ok && link.Auto && bareURLs != nil {
+			bareURLs[link.URL]++
+			continue
+		}
 		link, ok := text.(*comment.DocLink)
 		if !ok || link.Name == "" {
 			continue
