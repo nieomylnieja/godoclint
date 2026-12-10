@@ -2,7 +2,10 @@
 
 package sample
 
-import "errors"
+import (
+	"errors"
+	"testing"
+)
 
 func Test_StartingComment_Func_NoComment() {}
 
@@ -11,6 +14,9 @@ func Test_StartingComment_Func_Ok() {}
 
 // Test is a test function for [Teacher]. // want "comment should start with 'Test_StartingComment_Func_SingleLine'"
 func Test_StartingComment_Func_SingleLine() {}
+
+// This function is in a regular source file. // want "comment should start with 'TestRegularSource'"
+func TestRegularSource(*testing.T) {}
 
 /*
 Test is a test function for [Teacher]. // want "comment should start with 'Test_StartingComment_Multiline_1'"

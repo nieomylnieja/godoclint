@@ -3,6 +3,7 @@ package linter
 import (
 	"go/ast"
 	"go/token"
+	"go/types"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -26,11 +27,16 @@ func run(pass *analysis.Pass) (any, error) {
 		links: newLinkChecker(pass),
 	}
 	for _, file := range pass.Files {
+		isTestFile := strings.HasSuffix(pass.Fset.PositionFor(file.Pos(), false).Filename, "_test.go")
 		linter.check(file.Doc, "")
 		for _, decl := range file.Decls {
 			switch decl := decl.(type) {
 			case *ast.FuncDecl:
-				linter.check(decl.Doc, decl.Name.Name)
+				name := decl.Name.Name
+				if isTestFile && isTestFunc(pass.TypesInfo, decl) {
+					name = ""
+				}
+				linter.check(decl.Doc, name)
 				linter.checkTypeMembers(decl.Type)
 			case *ast.GenDecl:
 				linter.checkGenDecl(decl)
@@ -38,6 +44,28 @@ func run(pass *analysis.Pass) (any, error) {
 		}
 	}
 	return nil, nil
+}
+
+func isTestFunc(info *types.Info, decl *ast.FuncDecl) bool {
+	if decl.Recv != nil {
+		return false
+	}
+	suffix, found := strings.CutPrefix(decl.Name.Name, "Test")
+	first, _ := utf8.DecodeRuneInString(suffix)
+	if !found || unicode.IsLower(first) {
+		return false
+	}
+
+	sig := info.Defs[decl.Name].(*types.Func).Signature()
+	if sig.TypeParams().Len() != 0 || sig.Params().Len() != 1 || sig.Results().Len() != 0 {
+		return false
+	}
+	ptr, ok := types.Unalias(sig.Params().At(0).Type()).(*types.Pointer)
+	if !ok {
+		return false
+	}
+	typ, ok := types.Unalias(ptr.Elem()).(*types.Named)
+	return ok && typ.Obj().Name() == "T" && typ.Obj().Pkg() != nil && typ.Obj().Pkg().Path() == "testing"
 }
 
 type docLinter struct {
