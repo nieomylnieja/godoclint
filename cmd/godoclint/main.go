@@ -7,5 +7,5 @@ import (
 )
 
 func main() {
-	singlechecker.Main(linter.New().Analyzer)
+	singlechecker.Main(linter.New())
 }

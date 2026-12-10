@@ -9,7 +9,5 @@ import (
 )
 
 func TestAnalyzer(t *testing.T) {
-	l := linter.New()
-	l.SetStripTestComments()
-	analysistest.Run(t, analysistest.TestData(), l.Analyzer, "sample", "missing")
+	analysistest.Run(t, analysistest.TestData(), linter.New(), "sample", "missing")
 }
