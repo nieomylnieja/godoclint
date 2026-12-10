@@ -25,19 +25,25 @@ func New() *analysis.Analyzer {
 		"skip unbracketed symbol checks in Go doc comments",
 	)
 	urls := newURLChecker()
+	packages := newPackageLoader()
 	analyzer.Run = func(pass *analysis.Pass) (any, error) {
 		if *noCheckURLs {
-			return run(pass, nil, !*noCheckReferences)
+			return run(pass, nil, packages, !*noCheckReferences)
 		}
-		return run(pass, urls, !*noCheckReferences)
+		return run(pass, urls, packages, !*noCheckReferences)
 	}
 	return analyzer
 }
 
-func run(pass *analysis.Pass, urls *urlChecker, checkReferences bool) (any, error) {
+func run(pass *analysis.Pass, urls *urlChecker, packages *packageLoader, checkReferences bool) (any, error) {
+	if len(pass.Files) == 0 {
+		return nil, nil
+	}
+	lookup, cancel := packages.lookup()
+	defer cancel()
 	linter := docLinter{
 		pass:            pass,
-		links:           newLinkChecker(pass, urls),
+		links:           newLinkChecker(pass, urls, lookup),
 		checkReferences: checkReferences,
 	}
 	for _, file := range pass.Files {

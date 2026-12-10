@@ -37,6 +37,8 @@
     "goimports",
     "golangci",
     "golines",
+    "GOMOD",
+    "GOPACKAGESDRIVER",
     "gosec",
     "govulncheck",
     "Reportf"

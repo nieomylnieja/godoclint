@@ -59,7 +59,7 @@ func MissingImportMethod() {}
 // It also uses the ambiguous package link [render].
 func AmbiguousImport() {}
 
-// ExternalLinks refers to [os.Open] and [example.com/external.Widget].
+// ExternalLinks refers to [os.Open] and [example.com/external.Widget]. // want "cannot validate doc link '\\[example.com/external.Widget\\]'"
 func ExternalLinks() {}
 
 // ReferenceLink links to the [GoGuide].
