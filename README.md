@@ -1,7 +1,7 @@
 # godoclint
 
-godoclint checks Go documentation links and the opening names of declaration
-comments.
+godoclint checks Go doc comments for incorrect opening names, broken symbol
+links, unbracketed references, and broken web links.
 
 ## Install
 
@@ -17,83 +17,72 @@ From the Go module you want to check, run:
 godoclint ./...
 ```
 
-- A comment for a single exported function, method, type, constant, or
-  variable must start with its name. An article can precede the name. Missing
-  comments are allowed. Go test functions in `_test.go` files are exempt from
-  the name requirement.
-- Symbol links in doc comments must resolve, including links to packages that
-  are not imported. This includes links such as `[Reader.Read]` and
-  `[io.Reader]`, as well as internal references such as `[fooBar]` and
-  `[Teacher.privateField]`. The analyzer skips code blocks.
-- Potential symbol references in doc comments must use brackets. The check
-  resolves names with uppercase letters, including `Teacher`, `fooBar`, and
-  `HTTP`, and qualified names such as `io.Reader` and `Teacher.Name`.
+## Rules
 
-For example, the comment below starts with the wrong name and links to a symbol
-that does not exist in the package:
+Code blocks in doc comments are skipped.
 
-```go
-package sample
+### Check comment names
 
-// Start calls [Missing].
-func Run() {}
+Comments for single exported declarations must start with the declared name:
+
+```diff
+-// Start runs the worker.
++// Run runs the worker.
+ func Run() {}
 ```
+
+Articles (`A`, `An`, `The`) are allowed before the name. Missing comments are
+allowed. Go test functions in `_test.go` files are exempt from this rule.
+
+### Check symbol links
+
+Bracketed symbol links must resolve, including unexported symbols:
+
+```diff
+-// Read uses [io.Missing].
++// Read uses [io.Reader].
+ func Read() {}
+```
+
+#### Check unimported packages
+
+Imports are optional for links. Use a standard package name (`[os.Open]`) or
+a full import path (`[net/http.Client.Do]`). Resolution uses the current Go
+environment and cached dependencies without downloads or module changes.
+Unavailable packages produce a separate validation diagnostic.
 
 ### Check symbol references
 
-The reference check includes internal symbols and words at sentence starts.
-It ignores bare lowercase words, unknown names, existing bracketed references,
-URLs, directives, and code blocks. The declaration's opening name is exempt.
-The check also covers field and interface method documentation.
+References to known symbols need brackets:
 
-For example, `// Run calls fooBar.` produces a warning if `fooBar` exists in
-the package. Write `// Run calls [fooBar].` to mark the reference explicitly.
-Some editors support internal references even though standard Go documentation
-does not link unexported symbols.
-Bracketed internal references must resolve, including when reference warnings
-are disabled. Named web links and code blocks are exempt.
+```diff
+-// Run calls Stop.
++// Run calls [Stop].
+ func Run() {}
 
-For a receiver or parameter such as `t *Teacher`, a reference to `t.Name`
-produces a suggestion to use `[Teacher.Name]`.
-
-The check uses name resolution and can confuse ordinary words with symbols.
-For example, the word `Error` produces a warning if the package defines that
-name. To disable reference warnings, run:
-
-```sh
-godoclint -no-check-references ./...
+ func Stop() {}
 ```
 
-### Check unimported packages
+The check covers names with uppercase letters and qualified names, including
+field and interface method docs. Opening declaration names, bare lowercase
+words, and unknown names are ignored. Ordinary words that match symbols can
+trigger warnings.
 
-For a bracketed link to an unimported package, godoclint loads type information
-with the current Go environment from the module directory. If module metadata
-is unavailable, it uses the physical source directory. Use a standard
-package name, such as `[os.Open]`, or a full import path, such as
-`[net/http.Client.Do]`.
-
-The check uses local source and cached dependencies. It does not download
-dependencies or change module files. It caches package results per lookup
-directory. Loads share a 30-second context deadline per analyzed package,
-starting at the first lookup and including time spent waiting for another load.
-A missing symbol produces an invalid-link diagnostic.
-An unavailable or broken package produces a separate
-diagnostic that says the link could not be validated.
+Disable these warnings with `godoclint -no-check-references ./...`.
+Bracketed links are still checked.
 
 ### Check web links
 
-By default, godoclint sends HTTP requests to the URLs in documentation comments.
-Run the online check on Go source you trust. To skip HTTP requests, run
+HTTP and HTTPS URLs are checked by default. If this URL returns HTTP 404 or 410,
+godoclint reports it:
 
-```sh
-godoclint -no-check-urls ./...
+```go
+// Help links to https://example.com/removed.
+func Help() {}
 ```
 
-The check follows redirects and reports HTTP 404 (Not Found) and 410 (Gone)
-responses. It checks bare HTTP and HTTPS URLs and link definitions that the
-comment uses. It reports broken named links at their definitions when it can
-identify the source line.
+The check follows redirects and covers bare URLs and used link definitions.
+Other HTTP responses and network failures are inconclusive.
 
-The check treats network failures, access restrictions, rate limits, and other
-HTTP responses as inconclusive. It allows up to eight concurrent requests and
-five seconds per URL, including redirects.
+Run URL checks on source you trust. Skip HTTP requests with
+`godoclint -no-check-urls ./...`.
