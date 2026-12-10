@@ -15,37 +15,45 @@ import (
 func New() *analysis.Analyzer {
 	analyzer := &analysis.Analyzer{
 		Name: "godoclint",
-		Doc:  "Checks Go doc links, declaration comment prefixes, and web URLs.",
+		Doc:  "Checks Go doc links, unbracketed references, declaration comment prefixes, and web URLs.",
 		URL:  "https://github.com/nieomylnieja/godoclint",
 	}
 	noCheckURLs := analyzer.Flags.Bool("no-check-urls", false, "skip HTTP and HTTPS link checks in Go doc comments")
+	noCheckReferences := analyzer.Flags.Bool(
+		"no-check-references",
+		false,
+		"skip unbracketed symbol checks in Go doc comments",
+	)
 	urls := newURLChecker()
 	analyzer.Run = func(pass *analysis.Pass) (any, error) {
 		if *noCheckURLs {
-			return run(pass, nil)
+			return run(pass, nil, !*noCheckReferences)
 		}
-		return run(pass, urls)
+		return run(pass, urls, !*noCheckReferences)
 	}
 	return analyzer
 }
 
-func run(pass *analysis.Pass, urls *urlChecker) (any, error) {
+func run(pass *analysis.Pass, urls *urlChecker, checkReferences bool) (any, error) {
 	linter := docLinter{
-		pass:  pass,
-		links: newLinkChecker(pass, urls),
+		pass:            pass,
+		links:           newLinkChecker(pass, urls),
+		checkReferences: checkReferences,
 	}
 	for _, file := range pass.Files {
 		isTestFile := strings.HasSuffix(pass.Fset.PositionFor(file.Pos(), false).Filename, "_test.go")
-		linter.check(file.Doc, "")
+		linter.check(file.Doc, commentContext{})
 		for _, decl := range file.Decls {
 			switch decl := decl.(type) {
 			case *ast.FuncDecl:
-				name := decl.Name.Name
-				if isTestFile && isTestFunc(pass.TypesInfo, decl) {
-					name = ""
+				context := commentContext{
+					name:           decl.Name.Name,
+					signature:      pass.TypesInfo.Defs[decl.Name].(*types.Func).Signature(),
+					skipPrefix:     isTestFile && isTestFunc(pass.TypesInfo, decl),
+					typeParameters: linter.typeParameters(decl.Type.TypeParams),
 				}
-				linter.check(decl.Doc, name)
-				linter.checkTypeMembers(decl.Type)
+				linter.check(decl.Doc, context)
+				linter.checkTypeMembers(decl.Type, context.typeParameters)
 			case *ast.GenDecl:
 				linter.checkGenDecl(decl)
 			}
@@ -77,8 +85,16 @@ func isTestFunc(info *types.Info, decl *ast.FuncDecl) bool {
 }
 
 type docLinter struct {
-	pass  *analysis.Pass
-	links linkChecker
+	pass            *analysis.Pass
+	links           linkChecker
+	checkReferences bool
+}
+
+type commentContext struct {
+	name           string
+	signature      *types.Signature
+	skipPrefix     bool
+	typeParameters map[string]types.Type
 }
 
 func (l *docLinter) checkGenDecl(decl *ast.GenDecl) {
@@ -87,60 +103,105 @@ func (l *docLinter) checkGenDecl(decl *ast.GenDecl) {
 	}
 	grouped := decl.Lparen.IsValid()
 	if grouped {
-		l.check(decl.Doc, "")
+		l.check(decl.Doc, commentContext{})
 	}
 
 	for _, spec := range decl.Specs {
-		l.checkTypeMembers(spec)
 		var doc *ast.CommentGroup
-		var name string
+		var context commentContext
 		switch spec := spec.(type) {
 		case *ast.TypeSpec:
-			doc, name = spec.Doc, spec.Name.Name
+			doc, context.name = spec.Doc, spec.Name.Name
+			context.typeParameters = l.typeParameters(spec.TypeParams)
 		case *ast.ValueSpec:
 			doc = spec.Doc
 			if len(spec.Names) == 1 {
-				name = spec.Names[0].Name
+				context.name = spec.Names[0].Name
 			}
 		}
 		if !grouped {
 			doc = decl.Doc
 		}
-		l.check(doc, name)
+		l.checkTypeMembers(spec, context.typeParameters)
+		l.check(doc, context)
 	}
 }
 
-func (l *docLinter) checkTypeMembers(decl ast.Node) {
+func (l *docLinter) typeParameters(fields *ast.FieldList) map[string]types.Type {
+	if fields == nil {
+		return nil
+	}
+	parameters := make(map[string]types.Type)
+	for _, field := range fields.List {
+		for _, name := range field.Names {
+			parameters[name.Name] = l.pass.TypesInfo.Defs[name].Type()
+		}
+	}
+	return parameters
+}
+
+func (l *docLinter) checkTypeMembers(decl ast.Node, typeParameters map[string]types.Type) {
 	ast.Inspect(decl, func(node ast.Node) bool {
 		switch typ := node.(type) {
 		case *ast.BlockStmt:
 			return false
 		case *ast.StructType:
 			for _, field := range typ.Fields.List {
-				l.check(field.Doc, "")
+				context := commentContext{
+					name:           fieldName(field, l.pass.TypesInfo),
+					skipPrefix:     true,
+					typeParameters: typeParameters,
+				}
+				l.check(field.Doc, context)
 			}
 		case *ast.InterfaceType:
 			for _, method := range typ.Methods.List {
-				var name string
+				context := commentContext{typeParameters: typeParameters}
 				if len(method.Names) == 1 {
-					name = method.Names[0].Name
+					context.name = method.Names[0].Name
+					if object, ok := l.pass.TypesInfo.Defs[method.Names[0]].(*types.Func); ok {
+						context.signature = object.Signature()
+					}
 				}
-				l.check(method.Doc, name)
+				l.check(method.Doc, context)
 			}
 		}
 		return true
 	})
 }
 
-func (l *docLinter) check(group *ast.CommentGroup, name string) {
+func fieldName(field *ast.Field, info *types.Info) string {
+	if len(field.Names) == 1 {
+		return field.Names[0].Name
+	}
+	if len(field.Names) > 1 {
+		return ""
+	}
+	var name string
+	ast.Inspect(field.Type, func(node ast.Node) bool {
+		if identifier, ok := node.(*ast.Ident); ok {
+			if object, ok := info.Defs[identifier].(*types.Var); ok && object.Embedded() {
+				name = object.Name()
+				return false
+			}
+		}
+		return true
+	})
+	return name
+}
+
+func (l *docLinter) check(group *ast.CommentGroup, context commentContext) {
 	text := group.Text()
 	if text == "" {
 		return
 	}
-	if ast.IsExported(name) && !startsWithName(text, name) {
-		l.pass.Reportf(group.Pos(), "comment should start with '%s'", name)
+	if !context.skipPrefix && ast.IsExported(context.name) && !startsWithName(text, context.name) {
+		l.pass.Reportf(group.Pos(), "comment should start with '%s'", context.name)
 	}
 	l.links.check(l.pass, group, text)
+	if l.checkReferences {
+		l.links.checkReferences(l.pass, group, text, context)
+	}
 }
 
 func startsWithName(text, name string) bool {

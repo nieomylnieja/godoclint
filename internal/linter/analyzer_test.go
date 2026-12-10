@@ -25,6 +25,16 @@ func TestAnalyzer(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), analyzer, "sample", "missing")
 }
 
+func TestAnalyzerReferencesDisabled(t *testing.T) {
+	analyzer := linter.New()
+	for _, flag := range []string{"no-check-urls", "no-check-references"} {
+		if err := analyzer.Flags.Set(flag, "true"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	analysistest.Run(t, analysistest.TestData(), analyzer, "referencesdisabled")
+}
+
 func TestAnalyzerURLChecks(t *testing.T) {
 	var mu sync.Mutex
 	requests := make(map[string]int)

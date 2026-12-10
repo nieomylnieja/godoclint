@@ -2,17 +2,21 @@ package sample
 
 import gotest "testing"
 
-// A test comment can describe behavior directly.
+// A test comment can describe behavior directly. // want "potential reference"
 func TestComment(*gotest.T) {}
 
-// A test comment can refer to [Missing]. // want "doc link '\\[Missing\\]' is not valid"
+// A test comment can refer to [Missing]. // want "doc link '\\[Missing\\]' is not valid" "potential reference"
 func TestCommentLink(*gotest.T) {}
 
-// This function is a helper. // want "comment should start with 'Testhelper'"
+// want +2 "comment should start with 'Testhelper'"
+
+// This function is a helper.
 func Testhelper(*gotest.T) {}
 
 // This method is not a test. // want "comment should start with 'TestRecord'"
 func (Record) TestRecord(*gotest.T) {}
 
-// This function runs the test suite. // want "comment should start with 'TestMain'"
+// want +2 "comment should start with 'TestMain'"
+
+// This function runs the test suite.
 func TestMain(m *gotest.M) { m.Run() }

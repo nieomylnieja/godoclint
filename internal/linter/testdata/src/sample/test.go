@@ -1,12 +1,21 @@
+// cspell:words Résumé
+
 package sample
 
 import (
 	"encoding/json"
 	output "fmt"
+	reader "io"
+	io "strings"
 	render "text/template"
+
+	record "example.com/with-hyphen"
 )
 
 var _ *render.Template
+var _ reader.Reader
+var _ = io.NewReader
+var _ record.Widget
 
 // Teacher is a teacher.
 type Teacher struct {
@@ -64,8 +73,8 @@ func ExampleText() {}
 
 // ListLinks uses multiple paragraphs.
 //
-//   - First references [Teacher].
-//   - Second references [Missing]. // want "doc link '\\[Missing\\]' is not valid"
+//   - The first item references [Teacher].
+//   - The second item references [Missing]. // want "doc link '\\[Missing\\]' is not valid"
 func ListLinks() {}
 
 // RepeatedText uses the same text in prose and a code block. // want "doc link '\\[Missing\\]' is not valid"
@@ -98,4 +107,181 @@ func ScopeLink() {
 
 func nonDocComment() {
 	// [Missing] occurs in an implementation comment.
+}
+
+func fooBar() {}
+func foobar() {}
+
+type HTTP struct{}
+
+type internalTeacher struct {
+	fooBar string
+}
+
+func (*internalTeacher) teachClass() {}
+
+var teacher *Teacher
+
+// UnlinkedNames mentions Teacher, fooBar, and HTTP. // want "potential reference" "potential reference" "potential reference"
+func UnlinkedNames() {}
+
+// LowercaseNames mentions foobar, nil, true, int, and string.
+func LowercaseNames() {}
+
+// UnknownNames mentions MissingTeacher and unknownPackage.Widget.
+func UnknownNames() {}
+
+// SentenceStart shows the same rule after punctuation.
+// Teacher is a known type. // want "potential reference"
+// Returns is ordinary prose.
+func SentenceStart() {}
+
+// QualifiedNames mentions Teacher.Name and Teacher.Teach. // want "potential reference" "potential reference"
+func QualifiedNames() {}
+
+// ImportedNames mentions output.Println and json.Decoder.Decode. // want "potential reference" "potential reference"
+// It also mentions encoding/json.Decoder and output.Missing. // want "potential reference"
+func ImportedNames() {}
+
+// InternalMembers mentions internalTeacher.fooBar and internalTeacher.teachClass. // want "potential reference" "potential reference"
+func InternalMembers() {}
+
+// ExistingReferences uses [Teacher], [fooBar], and [internalTeacher.fooBar].
+// It also uses [internalTeacher.teachClass], [output.Println], and [Teacher.Teach].
+func ExistingReferences() {}
+
+// ReferenceContexts skips code blocks, URLs, and named links.
+// See https://example.com/Teacher and [Teacher guide].
+//
+//	Teacher and fooBar are code, not prose.
+//
+// [Teacher guide]: https://example.com/fooBar
+//
+//go:generate Teacher fooBar
+func ReferenceContexts() {}
+
+// ReferenceList includes prose in a list.
+//
+//   - The reference to Teacher. // want "potential reference"
+func ReferenceList() {}
+
+// A TeacherOption selects a teacher.
+type TeacherOption int
+
+// An InternalOption selects a teacher.
+type InternalOption int
+
+// The FinalOption selects a teacher.
+type FinalOption int
+
+// SelfReference returns SelfReference. // want "potential reference"
+func SelfReference() {}
+
+// want +2 "potential reference.*Teacher.Name" "potential reference.*Teacher.Teach"
+
+// ReceiverReference mentions t.Name and t.Teach.
+func (t *Teacher) ReceiverReference() {}
+
+// want +2 "potential reference.*Teacher.Name" "potential reference.*encoding/json.Decoder.Decode"
+
+// ParameterReference mentions input.Name and decoder.Decode.
+func ParameterReference(input *Teacher, decoder *json.Decoder) {}
+
+// want +2 "potential reference.*Teacher.Name"
+
+// ResultReference mentions result.Name.
+func ResultReference() (result *Teacher) { return nil }
+
+// want +2 "potential reference.*Teacher.Name"
+
+// VariableReference mentions teacher.Name.
+func VariableReference() {}
+
+// ShadowedReference refers to Teacher and output.Println as parameter names.
+func ShadowedReference(Teacher string, output struct{ Println string }) {}
+
+// BuiltinReference mentions err.Error without a package type to link to.
+func BuiltinReference(err error) {}
+
+// want +2 "potential reference.*internalTeacher.fooBar" "potential reference.*internalTeacher.teachClass"
+
+// InternalReceiver mentions t.fooBar and t.teachClass.
+func (t *internalTeacher) InternalReceiver() {}
+
+// want +2 "potential reference.*lowercaseRecord.name"
+
+// LowercaseMembers mentions t.name.
+func LowercaseMembers(t *lowercaseRecord) {}
+
+type lowercaseRecord struct{ name string }
+
+type referenceFields struct {
+	// Teacher is a field name. It refers to Teacher. // want "potential reference"
+	Teacher *Teacher
+}
+
+type referenceMethods interface {
+	// want +2 "potential reference.*Teacher.Name"
+
+	// Process mentions input.Name.
+	Process(input *Teacher)
+}
+
+// GenericReference refers to Teacher as a type parameter.
+func GenericReference[Teacher any]() {}
+
+// UnicodeReference mentions Résumé. // want "potential reference"
+func UnicodeReference() {}
+
+// want +4 "potential reference"
+// want +4 "potential reference"
+
+/*
+BlockReferences mentions Teacher.
+It also mentions fooBar.
+*/
+func BlockReferences() {}
+
+func implementationReference() {
+	// Teacher and fooBar occur in implementation comments.
+}
+
+// AliasReference refers to io.NewReader and reader.Reader. // want "potential reference" "potential reference"
+// It does not interpret io.ReaderAt as a reference to the standard io package.
+func AliasReference() {}
+
+// PathReference refers to example.com/with-hyphen.Widget. // want "potential reference"
+func PathReference() {}
+
+// HostnameReference ignores unknown go-example.com/with-hyphen.Widget references.
+func HostnameReference() {}
+
+// want +2 "potential reference.*reader.ReadCloser.Close"
+
+// AliasedParameterReference calls input.Close.
+func AliasedParameterReference(input reader.ReadCloser) {}
+
+// HyphenatedProse mentions a Teacher-shaped record. // want "potential reference"
+func HyphenatedProse() {}
+
+// GenericType stores a Teacher type parameter.
+type GenericType[Teacher any] struct {
+	// Value is a Teacher type parameter.
+	Value Teacher
+}
+
+// GenericInterface accepts a Teacher type parameter.
+type GenericInterface[Teacher any] interface {
+	// Process accepts a Teacher type parameter.
+	Process(Teacher)
+}
+
+type embeddedReferences struct {
+	// Teacher holds the instructor.
+	Teacher
+}
+
+type embeddedPointerReferences struct {
+	// Teacher holds the instructor.
+	*Teacher
 }
