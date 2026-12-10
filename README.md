@@ -21,7 +21,8 @@ godoclint checks two things:
 
 - A comment for a single exported function, method, type, constant, or
   variable must start with its name. An article can precede the name. Missing
-  comments are allowed.
+  comments are allowed. Go test functions in `_test.go` files are exempt from
+  the name requirement.
 - Symbol links in doc comments must resolve when they refer to the current
   package or a direct import. This includes links such as `[Reader.Read]` and
   `[io.Reader]`. The analyzer skips URL references and code blocks.
