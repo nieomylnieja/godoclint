@@ -1,3 +1,4 @@
+// Package linter analyzes Go documentation links and declaration comments.
 package linter
 
 import (

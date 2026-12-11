@@ -1,3 +1,4 @@
+// Command godoclint checks Go documentation links and declaration comments.
 package main
 
 import (
